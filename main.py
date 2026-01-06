@@ -30,7 +30,7 @@ def run_summary(ticker, news_api_key):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Stock analysis tool.")
-    parser.add_argument("--ticker", type=str, default="TQQQ", help="Stock ticker symbol to analyze.")
+    parser.add_argument("--ticker", type=str, default="TQQQ", help="Stock ticker symbol to analyze (comma-separated for multiple).")
     parser.add_argument("--monitor", action="store_true", help="Run in live monitor mode (checks every 5 mins).")
     parser.add_argument("--simulate", action="store_true", help="Run a simulation on the previous trading day.")
 
@@ -56,11 +56,36 @@ if __name__ == "__main__":
     discord_token = os.getenv('BOT_TOKEN')
     discord_channel = os.getenv('DISCORD_CHANNEL_ID')
 
-    if args.monitor:
-        monitor = StockMonitor(args.ticker, NEWS_API_KEY, discord_token, discord_channel)
-        monitor.run_once()
-    elif args.simulate:
-        monitor = StockMonitor(args.ticker, NEWS_API_KEY, discord_token, discord_channel)
-        monitor.run_simulation()
-    else:
-        run_summary(args.ticker, NEWS_API_KEY)
+    # Strategy Configurations
+    STRATEGY_CONFIGS = {
+        "TQQQ": {
+            'adx_max': 30,
+            'stop_loss_pct': 0.20, # -20%
+            'entry_window_start': dt_time(9, 30),
+            'entry_window_end': dt_time(10, 30)
+        },
+        "SOXL": {
+            'adx_max': 25,
+            'stop_loss_pct': 0.30, # -30%
+            'entry_window_start': dt_time(9, 30),
+            'entry_window_end': dt_time(10, 30)
+        }
+    }
+
+    tickers = [t.strip() for t in args.ticker.split(',')]
+
+    for ticker in tickers:
+        # Default to TQQQ settings if ticker not explicitly configured
+        config = STRATEGY_CONFIGS.get(ticker, STRATEGY_CONFIGS["TQQQ"])
+        
+        if args.monitor:
+            print(f"--- Monitoring {ticker} (ADX<{config['adx_max']}, SL={config['stop_loss_pct']*100:.0f}%) ---")
+            monitor = StockMonitor(ticker, NEWS_API_KEY, discord_token, discord_channel, strategy_config=config)
+            monitor.run_once()
+        elif args.simulate:
+            print(f"--- Simulating {ticker} (ADX<{config['adx_max']}, SL={config['stop_loss_pct']*100:.0f}%) ---")
+            monitor = StockMonitor(ticker, NEWS_API_KEY, discord_token, discord_channel, strategy_config=config)
+            monitor.run_simulation()
+        else:
+            print(f"--- Summary for {ticker} ---")
+            run_summary(ticker, NEWS_API_KEY)

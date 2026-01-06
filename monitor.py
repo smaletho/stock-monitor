@@ -10,14 +10,30 @@ from discord_notifier import DiscordNotifier
 from database import Database
 
 class StockMonitor:
-    def __init__(self, ticker, news_api_key, discord_bot_token=None, discord_channel_id=None, db_path="trading_state.db"):
+    def __init__(self, ticker, news_api_key, discord_bot_token=None, discord_channel_id=None, db_path="trading_state.db", strategy_config=None):
         self.ticker = ticker
         self.fetcher = DataFetcher(news_api_key)
         self.notifier = DiscordNotifier(discord_bot_token, discord_channel_id)
         self.db = Database(db_path)
         
+        # Strategy Configuration (Defaults to TQQQ Baseline)
+        self.config = strategy_config or {
+            'adx_max': 30,
+            'stop_loss_pct': 0.20,
+            'entry_window_start': dt_time(9, 30),
+            'entry_window_end': dt_time(10, 30)
+        }
+        
         # Position state is now managed via DB
         self.leverage = 10.0 
+        
+        # Trading Window Config from Strategy
+        self.entry_start = self.config.get('entry_window_start', dt_time(9, 30))
+        self.entry_end = self.config.get('entry_window_end', dt_time(10, 30))
+
+    def set_entry_window(self, start_time, end_time):
+        self.entry_start = start_time
+        self.entry_end = end_time 
 
     def recommend_contract(self, signal_type):
         """
@@ -55,8 +71,8 @@ class StockMonitor:
         time_now = et_time.time()
 
         targets = [
-            (dt_time(9, 30), "🔔 Market Open", "The trading day has begun."),
-            (dt_time(10, 30), "⚠️ Entry Window Closed", "No new positions will be opened today."),
+            (self.entry_start, "🔔 Market Open", "The trading day has begun."),
+            (self.entry_end, "⚠️ Entry Window Closed", "No new positions will be opened today."),
             (dt_time(16, 0), "🛑 Market Closed", "The trading day has ended.")
         ]
 
@@ -84,12 +100,12 @@ class StockMonitor:
         
         result = "ENTRY"
         
-        # 1. Time Constraint: 09:30 - 10:30 ET Only
-        if not (dt_time(9, 30) <= et_time.time() <= dt_time(10, 30)):
+        # 1. Time Constraint: Entry Window Only
+        if not (self.entry_start <= et_time.time() <= self.entry_end):
             result = "REJECTED (Time)"
             
-        # 2. ADX Filter: Trend Strength must be weak (< 30)
-        elif adx >= 30:
+        # 2. ADX Filter: Trend Strength must be weak
+        elif adx >= self.config.get('adx_max', 30):
             result = "REJECTED (ADX)"
             
         # 3. Minimum Profit Gap Filter (0.75%)
@@ -126,8 +142,9 @@ class StockMonitor:
             
         option_pnl_pct = stock_pnl_pct * self.leverage
 
-        # 2. Hard Stop Loss (-20% Option Premium)
-        if option_pnl_pct <= -0.20:
+        # 2. Hard Stop Loss (from Config)
+        stop_loss_threshold = -1 * abs(self.config.get('stop_loss_pct', 0.20))
+        if option_pnl_pct <= stop_loss_threshold:
             return {'action': 'SELL', 'reason': f"Hard Stop Hit (Option PnL ~{option_pnl_pct*100:.1f}%)"}
 
         # 3. The Breakeven Ratchet
