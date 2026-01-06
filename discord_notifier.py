@@ -36,7 +36,7 @@ class DiscordNotifier:
         Constructs and sends a rich Discord embed.
         """
         if is_simulation:
-            title = f"🧪 SIMULATION: {title}"
+            return
 
         embed = {
             "title": title,
