@@ -41,7 +41,7 @@ class StockMonitor:
         """
         expiry_days = "5-10 days out"
         delta = "0.60 - 0.70 (ITM)"
-        return (f"TQQQ {expiry_days} {signal_type.split(' ')[1].upper()} (Delta ~{delta})")
+        return (f"{self.ticker} {expiry_days} {signal_type.split(' ')[1].upper()} (Delta ~{delta})")
 
     def convert_data_to_et(self, data):
         """
