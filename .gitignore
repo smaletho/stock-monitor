@@ -1,0 +1,7 @@
+venv/
+__pycache__/
+*.pyc
+.env
+.news_api_key
+trading_state.db
+.DS_Store

@@ -1,0 +1,8 @@
+yfinance
+pandas-ta
+scipy
+pandas
+numpy
+nltk
+requests
+python-dotenv

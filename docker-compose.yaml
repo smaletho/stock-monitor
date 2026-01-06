@@ -1,0 +1,60 @@
+services:
+  stock-app:
+    build: .
+    env_file:
+      - .env
+    volumes:
+      - ${HOST_PWD:-.}:/app
+    environment:
+      - TZ=America/New_York
+    command: ["--ticker", "TQQQ"]
+
+  monitor:
+    build: .
+    env_file:
+      - .env
+    volumes:
+      - ${HOST_PWD:-.}:/app
+    environment:
+      - TZ=America/New_York
+    command: ["--ticker", "TQQQ", "--monitor"]
+
+  simulate:
+    build: .
+    env_file:
+      - .env
+    volumes:
+      - ${HOST_PWD:-.}:/app
+    environment:
+      - TZ=America/New_York
+    command: ["--ticker", "TQQQ", "--simulate"]
+
+  backtest:
+    build: .
+    env_file:
+      - .env
+    volumes:
+      - ${HOST_PWD:-.}:/app
+    environment:
+      - TZ=America/New_York
+    entrypoint: ["python", "backtest.py"]
+    command: ["TQQQ"]
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile.scheduler
+    depends_on:
+      - monitor
+    command: daemon --docker
+    working_dir: /app
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - .:/app
+    environment:
+      - TZ=America/New_York
+      - HOST_PWD=${PWD}
+    labels:
+      ofelia.enabled: "true"
+      ofelia.job-local.monitor-job.schedule: "0 */5 9-17 * * 1-5"
+      ofelia.job-local.monitor-job.command: "docker compose run --rm monitor"
