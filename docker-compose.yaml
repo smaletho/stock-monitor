@@ -17,7 +17,7 @@ services:
       - ${HOST_PWD:-.}:/app
     environment:
       - TZ=America/New_York
-    command: ["--ticker", "TQQQ", "--monitor"]
+    command: ["--ticker", "TQQQ,SOXL", "--monitor"]
 
   simulate:
     build: .
